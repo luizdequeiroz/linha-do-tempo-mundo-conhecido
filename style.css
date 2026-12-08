@@ -70,6 +70,14 @@ main#tl { position: relative; flex: 1; min-height: 0; }
 .bl.sd { border-style: dashed; background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--c) 22%, var(--fundo)) 0 7px, color-mix(in srgb, var(--c) 10%, var(--fundo)) 7px 13px); }
 .bl.seg span::after { content: " ✦"; color: var(--ouro); }
 .bl.rest { outline: 2px solid #b0453b; outline-offset: -2px; }
+/* em curso: sólido até o último fato contado (--solido), esmaecendo depois */
+.bl.n0 { --pct: 20%; } .bl.n2 { --pct: 40%; }
+.bl.ab { background: none; border-color: transparent; }
+.bl.ab::before { content: ""; position: absolute; inset: -1px; border-radius: 5px; background: color-mix(in srgb, var(--c) var(--pct, 30%), var(--fundo)); border: 1px solid color-mix(in srgb, var(--c) 70%, transparent);
+  -webkit-mask-image: linear-gradient(to right, #000 var(--solido, 30%), transparent 100%); mask-image: linear-gradient(to right, #000 var(--solido, 30%), transparent 100%); }
+.bl.ab.sel { box-shadow: none; } .bl.ab.sel::before { box-shadow: inset 0 0 0 2px var(--ouro); }
+.bl .ec { position: absolute; top: 0; font-size: 11.5px; line-height: 20px; font-style: italic; color: var(--texto2); white-space: nowrap; pointer-events: none; }
+.bl.n0 .ec { line-height: 22px; }
 /* eventos */
 .ev { height: 20px; }
 .ev .mk { position: absolute; left: 0; top: 5px; width: 10px; height: 10px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 2px var(--fundo); }

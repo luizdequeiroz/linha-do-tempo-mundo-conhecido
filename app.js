@@ -54,6 +54,7 @@ function fmtAno(t) {
 function fmtPeriodo(x) {
   if (x.sem_data) return x.na_era ? 'sem data própria' : 'sem data (largura simbólica)';
   const c = x.aprox ? 'c. ' : '';
+  if (x.fim_aberto) return `${c}${fmtAno(x.inicio)} em diante · em curso`;
   if (Math.round(x.fim) === Math.round(x.inicio)) return c + fmtAno(x.inicio);
   return `${c}${fmtAno(x.inicio)} a ${fmtAno(x.fim)}`;
 }
@@ -100,8 +101,13 @@ for (const x of itens) {
   el.dataset.id = x.id;
   el.title = `${x.titulo} · ${fmtPeriodo(x)}`;
   if (x.tipo === 'b') {
-    el.className = `it bl n${Math.min(x.nivel, 2)}` + (x.sem_data ? ' sd' : '') + (x.segredo ? ' seg' : '') + (x.restrito ? ' rest' : '');
-    el.innerHTML = `<span>${esc(x.titulo)}</span>`;
+    el.className = `it bl n${Math.min(x.nivel, 2)}` + (x.sem_data ? ' sd' : '') + (x.segredo ? ' seg' : '') + (x.restrito ? ' rest' : '') + (x.fim_aberto ? ' ab' : '');
+    el.innerHTML = `<span>${esc(x.titulo)}</span>` + (x.fim_aberto ? '<em class="ec">em curso →</em>' : '');
+    if (x.fim_aberto) {
+      const fonte = x.nivel === 0 ? `13px ${getComputedStyle(document.body).fontFamily}` : `600 12px ${getComputedStyle(document.body).fontFamily}`;
+      x.tw = largura(x.titulo + (x.segredo ? ' ✦' : ''), fonte) + 6;
+      x.ew = largura('em curso →', `italic 11.5px ${getComputedStyle(document.body).fontFamily}`);
+    }
   } else {
     el.className = 'it ev' + (x.sem_data ? ' sd' : '') + (x.multiversao ? ' mv' : '') + (x.restrito ? ' rest' : '');
     el.innerHTML = `<div class="mk"></div><div class="lb">${esc(x.titulo)}</div>`;
@@ -152,10 +158,12 @@ function irPara(a, b, guardar = true) {
   };
   anim = requestAnimationFrame(passo);
 }
+// um período em curso é enquadrado até um pouco depois do último fato contado, não até o fim da linha
+const fimVisto = x => x.fim_aberto ? (x.ultimo_fato ?? x.inicio) + Math.max(((x.ultimo_fato ?? x.inicio) - x.inicio) * 0.3, 10) : x.fim;
 function enquadrar(x) {
-  let a = x.inicio, b = x.fim;
+  let a = x.inicio, b = fimVisto(x);
   const kids = filhos.get(x.id);
-  if (kids) for (const c of kids) { a = Math.min(a, c.inicio); b = Math.max(b, c.fim); }
+  if (kids) for (const c of kids) { a = Math.min(a, c.inicio); b = Math.max(b, fimVisto(c)); }
   let s = Math.max(b - a, 4), m = s * 0.1;
   irPara(a - m, b + m);
 }
@@ -260,6 +268,14 @@ function render() {
       el.style.transform = `translate(${ca}px,${x.y}px)`;
       el.style.width = (cb - ca) + 'px';
       x.ax = (ca + cb) / 2;
+      if (x.fim_aberto) {
+        // sólido até o último fato contado; o rótulo "em curso" vai logo depois do título
+        const solido = Math.max(xDe(x.ultimo_fato ?? x.inicio) - ca, 24);
+        el.style.setProperty('--solido', solido + 'px');
+        const ec = el.lastChild, esq = Math.max(solido + 8, Math.min(x.tw, cb - ca) + 12);
+        ec.style.left = esq + 'px';
+        ec.style.display = esq + x.ew + 6 <= cb - ca ? '' : 'none';
+      }
     } else {
       const span = (x.fim - x.inicio) * kk >= 10;
       const fimVis = Math.max(b, a + 10) + (x.dot ? 0 : x.lw + 16);
@@ -319,6 +335,7 @@ function abrir(id, { zoom = false } = {}) {
   h += '</div>';
   if (x.data_texto && x.tipo === 'e') h += `<div class="meta">No texto: ${esc(x.data_texto)}</div>`;
   if (x.resumo) h += `<p>${esc(x.resumo)}</p>`;
+  if (x.fim_aberto) h += `<div class="meta">Em curso: nenhum texto diz quando acaba.${x.ultimo_fato != null && x.ultimo_fato > x.inicio ? ` O último fato contado é de ${x.aprox ? 'c. ' : ''}${esc(fmtAno(x.ultimo_fato)).replace(/\.?$/, '.')}` : ''}</div>`;
   if (x.restrito) h += `<div class="segredo" style="border-color:#b0453b;color:#e99086">[RESTRITO] Só nesta versão do mestre.</div>`;
   if (x.segredo) h += `<div class="segredo">✦ ${esc(NOME_SEGREDO)}. Há mais nesta parte da história do que se conta aqui.</div>`;
   if (x.versoes && x.versoes.length > 1) {
