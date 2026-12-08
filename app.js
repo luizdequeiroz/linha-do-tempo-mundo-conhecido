@@ -37,7 +37,6 @@ const ERAS = [
   { n: 'Era Primitiva', a: -16000, b: -5000 },
   { n: 'Era dos Primeiros Homens', a: -5000, b: 0 },
   { n: 'Depois do Colapso', a: 0, b: ULTIMO_DATADO },
-  { n: 'Eras por vir', a: ULTIMO_DATADO, b: EXT[1], simb: true },
 ].filter(e => e.b > e.a);
 
 // ---------- formatação ----------
@@ -240,7 +239,7 @@ function render() {
   }
   regua.innerHTML = html;
   // áreas simbólicas e o Colapso
-  for (const [a, b] of [[EXT[0] - 1e6, -16000], [ULTIMO_DATADO, EXT[1] + 1e6]]) {
+  for (const [a, b] of [[EXT[0] - 1e6, -16000]]) {
     const xa = Math.max(xDe(a), G), xb = Math.min(xDe(b), G + W);
     if (xb > xa) grid += `<div class="simb" style="left:${xa}px;width:${xb - xa}px"></div>`;
   }
