@@ -86,6 +86,7 @@ for (const f of faixas) {
   chip.className = 'chip'; chip.style.setProperty('--c', f.cor);
   chip.setAttribute('aria-pressed', 'true');
   chip.innerHTML = `<i></i>${esc(f.nome)}`;
+  f.chip = chip;
   chip.onclick = () => {
     const on = !visiveis.has(f.id);
     on ? visiveis.add(f.id) : visiveis.delete(f.id);
@@ -288,6 +289,7 @@ function render() {
       x.ax = span ? Math.max(G, a) + 6 : a;
     }
     el.classList.toggle('sel', x.id === selecionado);
+    el.classList.toggle('achado', achados.has(x.id));
     el.classList.toggle('lig', marcados.has(x.id) && x.id !== selecionado);
   }
   desenharLigacoes();
@@ -322,6 +324,9 @@ function linkItem(x) {
 function abrir(id, { zoom = false } = {}) {
   const x = porId.get(id);
   if (!x) return;
+  if (!visiveis.has(x.faixa)) { // a faixa estava escondida no filtro: mostra de novo
+    visiveis.add(x.faixa); faixaPorId.get(x.faixa).chip.setAttribute('aria-pressed', 'true'); sujo = true; render();
+  }
   selecionado = id;
   history.replaceState(null, '', '#' + id);
   const f = faixaPorId.get(x.faixa);
@@ -388,6 +393,116 @@ const dica = $('#dica');
 $('#bt-ajuda').onclick = () => { dica.hidden = !dica.hidden; };
 $('#dica-ok').onclick = () => { dica.hidden = true; try { localStorage.setItem('ldt-dica', '1'); } catch {} };
 try { if (!localStorage.getItem('ldt-dica')) dica.hidden = false; } catch { dica.hidden = false; }
+
+// ---------- busca ----------
+// Procura em título, resumo, lugar, data no texto e versões (e na nota, na versão do mestre),
+// sem ligar para acento nem maiúscula; todas as palavras precisam aparecer.
+let achados = new Set();
+const busca = $('#busca'), buscaQ = $('#busca-q'), buscaRes = $('#busca-res'), buscaInfo = $('#busca-info');
+const sem = s => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+for (const x of itens) {
+  const campos = [x.titulo, x.resumo, x.lugar, x.data_texto, ...(x.versoes || []).map(v => v.data), MESTRE ? x.nota : ''];
+  x.busca = sem(campos.join(' \n '));
+  x.buscaTitulo = sem(x.titulo);
+}
+function destacar(txt, termos) {
+  // marca os termos no texto original, achando as posições pela versão sem acento (mesmo comprimento por caractere)
+  const base = String(txt ?? '');
+  const chars = [...base], norm = chars.map(c => sem(c));
+  const flat = norm.join('');
+  const marca = new Array(chars.length).fill(false);
+  const idx = []; let acc = 0; for (const n of norm) { idx.push(acc); acc += n.length; }
+  for (const t of termos) {
+    let p = flat.indexOf(t);
+    while (p !== -1) {
+      for (let i = 0; i < chars.length; i++) if (idx[i] + norm[i].length > p && idx[i] < p + t.length) marca[i] = true;
+      p = flat.indexOf(t, p + t.length);
+    }
+  }
+  let out = '', dentro = false;
+  chars.forEach((c, i) => {
+    if (marca[i] && !dentro) { out += '<mark>'; dentro = true; }
+    if (!marca[i] && dentro) { out += '</mark>'; dentro = false; }
+    out += esc(c);
+  });
+  return out + (dentro ? '</mark>' : '');
+}
+function trecho(x, termos) {
+  // um pedaço do resumo (ou do lugar) em volta do primeiro termo achado fora do título
+  for (const campo of [x.resumo, x.lugar, x.data_texto, MESTRE ? x.nota : '']) {
+    if (!campo) continue;
+    const n = sem(campo), t = termos.find(t => n.includes(t));
+    if (!t) continue;
+    const p = n.indexOf(t), a = Math.max(0, p - 50), b = Math.min(campo.length, p + t.length + 70);
+    return (a > 0 ? '…' : '') + destacar(campo.slice(a, b), termos) + (b < campo.length ? '…' : '');
+  }
+  return '';
+}
+let ativo = -1, ultimaLista = [];
+function buscar() {
+  const termos = sem(buscaQ.value).split(/\s+/).filter(t => t.length >= 2);
+  ativo = -1;
+  if (!termos.length) {
+    achados = new Set(); ultimaLista = [];
+    buscaRes.innerHTML = ''; buscaInfo.textContent = buscaQ.value.trim() ? 'Digite pelo menos duas letras.' : '';
+    pedir(); return;
+  }
+  const lista = itens.filter(x => termos.every(t => x.busca.includes(t)));
+  // primeiro o que tem a palavra no título, depois por data
+  lista.sort((a, b) => (termos.every(t => b.buscaTitulo.includes(t)) - termos.every(t => a.buscaTitulo.includes(t))) || a.inicio - b.inicio);
+  achados = new Set(lista.map(x => x.id));
+  ultimaLista = lista;
+  buscaInfo.textContent = lista.length ? `${lista.length} ${lista.length === 1 ? 'resultado' : 'resultados'}${lista.length > 80 ? ' (mostrando 80)' : ''}` : 'Nada encontrado.';
+  buscaRes.innerHTML = lista.slice(0, 80).map(x => {
+    const f = faixaPorId.get(x.faixa), tr = termos.every(t => x.buscaTitulo.includes(t)) ? '' : trecho(x, termos);
+    return `<li><a href="#${esc(x.id)}" data-busca="${esc(x.id)}"><div class="t" style="--c:${f.cor}"><i></i><span>${destacar(x.titulo, termos)}${x.tipo === 'b' ? ' ›' : ''}</span></div>`
+      + `<div class="d">${esc(f.curto)} · ${esc(fmtPeriodo(x))}</div>${tr ? `<div class="x">${tr}</div>` : ''}</a></li>`;
+  }).join('');
+  pedir();
+}
+function abrirBusca() {
+  busca.hidden = false; $('#bt-busca').setAttribute('aria-pressed', 'true');
+  buscaQ.focus(); buscaQ.select();
+}
+function fecharBusca({ limpar = false } = {}) {
+  busca.hidden = true; $('#bt-busca').setAttribute('aria-pressed', 'false');
+  if (limpar) { buscaQ.value = ''; buscar(); }
+}
+$('#bt-busca').onclick = () => busca.hidden ? abrirBusca() : fecharBusca();
+$('#busca-x').onclick = () => fecharBusca({ limpar: true });
+buscaQ.addEventListener('input', buscar);
+buscaQ.addEventListener('keydown', e => {
+  const links = [...buscaRes.querySelectorAll('a')];
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault();
+    if (!links.length) return;
+    ativo = (ativo + (e.key === 'ArrowDown' ? 1 : -1) + links.length) % links.length;
+    links.forEach((l, i) => l.classList.toggle('ativo', i === ativo));
+    links[ativo].scrollIntoView({ block: 'nearest' });
+  } else if (e.key === 'Enter') {
+    e.preventDefault();
+    const l = links[Math.max(ativo, 0)];
+    if (l) escolher(l.dataset.busca);
+  } else if (e.key === 'Escape') {
+    e.preventDefault(); e.stopPropagation(); fecharBusca();
+  }
+});
+function escolher(id) {
+  // no celular a busca cobre a tela: fecha (a palavra fica guardada para reabrir)
+  if (window.innerWidth < 701) fecharBusca();
+  abrir(id, { zoom: true });
+}
+buscaRes.addEventListener('click', e => {
+  const a = e.target.closest('[data-busca]');
+  if (!a) return;
+  e.preventDefault();
+  escolher(a.dataset.busca);
+});
+document.addEventListener('keydown', e => {
+  if (e.key === '/' && !/INPUT|TEXTAREA/.test(document.activeElement?.tagName || '')) { e.preventDefault(); abrirBusca(); }
+});
+// os gestos da linha não devem roubar o toque e a roda dentro da caixa de busca
+for (const ev of ['pointerdown', 'wheel', 'gesturestart']) busca.addEventListener(ev, e => e.stopPropagation(), { passive: true });
 
 // ---------- gestos ----------
 const ptrs = new Map();
