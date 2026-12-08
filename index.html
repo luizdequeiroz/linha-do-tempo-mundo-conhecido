@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Linha do tempo do Mundo Conhecido</title>
+<meta name="description" content="A cronologia do Mundo Conhecido: Mileni, Matím, Zionarr, Sag e o cosmos, em faixas paralelas com zoom.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topo">
+  <h1>Linha do tempo <span>do Mundo Conhecido</span></h1>
+  <div class="acoes">
+    <button id="bt-tudo" title="Ver a linha inteira">Ver tudo</button>
+    <button id="bt-voltar" title="Voltar ao zoom anterior" disabled>Voltar</button>
+    <button id="bt-lig" aria-pressed="false" title="Mostrar todas as ligações">Ligações</button>
+    <button id="bt-ajuda" title="Como usar">?</button>
+  </div>
+</header>
+<div class="faixas-filtro" id="filtro" role="group" aria-label="Faixas"></div>
+<main id="tl">
+  <div id="stage" tabindex="0" aria-label="Linha do tempo. Use as setas para andar e + e - para o zoom.">
+    <div id="regua"></div>
+    <div id="lanes"><div id="grade"></div><svg id="links"></svg></div>
+  </div>
+  <div id="dica" class="dica" hidden>
+    <span class="so-toque">Arraste para os lados · pinça para o zoom · toque num bloco para abrir</span>
+    <span class="so-mouse">Arraste ou role para os lados · roda ou pinça para o zoom · clique num bloco para abrir</span>
+    <button id="dica-ok" aria-label="Fechar a dica">ok</button>
+  </div>
+</main>
+<aside id="painel" aria-live="polite" hidden>
+  <button id="painel-x" class="fechar" aria-label="Fechar">×</button>
+  <div id="painel-conteudo"></div>
+</aside>
+<footer class="rodape">
+  <span id="versao"></span>
+  Resumos: <b>rascunho da IA</b> a partir dos textos do autor, ainda em revisão. Larguras tracejadas são simbólicas (eras sem data).
+</footer>
+<script src="dados.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
